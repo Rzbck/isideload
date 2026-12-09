@@ -429,4 +429,37 @@ mod tests {
             Some("com.example.app.TEAM.watchkitapp")
         );
     }
+
+    #[test]
+    fn rewrites_nested_watch_widgetkit_identifiers() {
+        let mut root = test_bundle("com.example.app", "Main");
+        let mut watch = test_bundle("com.example.app.watchkitapp", "Watch");
+        watch.app_info.insert(
+            "WKCompanionAppBundleIdentifier".to_string(),
+            Value::String("com.example.app".to_string()),
+        );
+        watch.app_extensions.push(test_bundle(
+            "com.example.app.watchkitapp.widget", "Widget",
+        ));
+        root.watch_apps.push(watch);
+        root.rewrite_embedded_bundle_ids("com.example.app", "com.example.app.TEAM").unwrap();
+        root.set_bundle_identifier("com.example.app.TEAM");
+        assert_eq!(root.watch_apps[0].app_extensions[0].bundle_identifier(),
+            Some("com.example.app.TEAM.watchkitapp.widget"));
+        assert_eq!(root.watch_apps[0].app_info.get("WKCompanionAppBundleIdentifier")
+            .and_then(|v| v.as_string()), Some("com.example.app.TEAM"));
+        assert_eq!(root.collect_app_id_bundles().len(), 3);
+    }
+
+    #[test]
+    fn rejects_watch_with_unrelated_companion_identifier() {
+        let mut root = test_bundle("com.example.app", "Main");
+        let mut watch = test_bundle("com.example.app.watchkitapp", "Watch");
+        watch.app_info.insert(
+            "WKCompanionAppBundleIdentifier".to_string(),
+            Value::String("com.example.other".to_string()),
+        );
+        root.watch_apps.push(watch);
+        assert!(root.rewrite_embedded_bundle_ids("com.example.app", "com.example.app.TEAM").is_err());
+    }
 }
